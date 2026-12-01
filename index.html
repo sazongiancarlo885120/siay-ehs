@@ -6,7 +6,7 @@
 <title>Siay EHS Household Profiling</title>
 <link rel="icon" type="image/jpeg" href="icon.jpg">
 <link rel="apple-touch-icon" href="icon.jpg">
- <style>
+<style>
   * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
   body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 76px; }
   header { background: #0f172a; color: #fff; padding: 14px 16px; position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; }
@@ -26,23 +26,93 @@
   input, select { width: 100%; padding: 10px 12px; font-size: 0.95rem; border: 1.5px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a; }
   input:focus, select:focus { outline: none; border-color: #0284c7; }
   .pill-group { display: flex; flex-wrap: wrap; gap: 6px; }
-  .pill { border: 1.5px solid #cbd5e1; background: #f8fafc; color: #334155; padding: 8px 11px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+  .pill { border: 1.5px solid #cbd5e1; background: #f8fafc; color: #334155; padding: 7px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
   .pill.active { background: #0284c7; color: #fff; border-color: #0284c7; }
   .pill.unsan.active { background: #dc2626; border-color: #dc2626; }
   .btn { width: 100%; padding: 12px; border: none; border-radius: 9px; font-size: 0.95rem; font-weight: 700; cursor: pointer; background: #0284c7; color: #fff; margin-top: 12px; }
   .btn-secondary { background: #e2e8f0; color: #0f172a; }
-  .brgy-item { display: flex; justify-content: space-between; align-items: center; padding: 11px; border: 1px solid #e2e8f0; border-radius: 9px; margin-bottom: 8px; cursor: pointer; background: #fff; }
-  .brgy-item:hover { border-color: #0284c7; }
-  .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; }
-  .hh-row { border-bottom: 1px solid #e2e8f0; padding: 10px 0; font-size: 0.84rem; }
-  .hh-row:last-child { border-bottom: none; }
-  .tag { display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin: 3px 3px 0 0; }
-  .tag-ok { background: #dcfce7; color: #166534; }
-  .tag-warn { background: #fee2e2; color: #991b1b; }
+  .btn-warn { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+
+  /* Compact Scrollable Household Listbox */
+  .hh-listbox {
+    margin-top: 10px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    max-height: 360px;
+    overflow-y: auto;
+    background: #f8fafc;
+  }
+  .hh-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
+    background: #fff;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .hh-item:last-child { border-bottom: none; }
+  .hh-item:hover { background: #f0f9ff; }
+  .hh-main { min-width: 0; flex: 1; }
+  .hh-head-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-ok { background: #16a34a; }
+  .dot-warn { background: #dc2626; }
+  .hh-sub-line {
+    font-size: 0.74rem;
+    color: #64748b;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .edit-btn {
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0369a1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .edit-btn:hover { background: #e0f2fe; border-color: #0284c7; }
+  .edit-banner {
+    background: #fef3c7;
+    border: 1.5px solid #f59e0b;
+    color: #78350f;
+    padding: 10px 12px;
+    border-radius: 9px;
+    margin-bottom: 12px;
+    font-size: 0.82rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
   .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #cbd5e1; display: grid; grid-template-columns: repeat(3, 1fr); z-index: 30; }
   .nav button { border: none; background: none; padding: 11px 4px; font-size: 0.78rem; font-weight: 700; color: #64748b; cursor: pointer; }
   .nav button.active { color: #0284c7; border-top: 3px solid #0284c7; }
-  .hidden { display: none; }
+  .hidden { display: none !important; }
   .note { font-size: 0.75rem; color: #64748b; margin-top: 6px; }
 </style>
 </head>
@@ -54,22 +124,24 @@
 </header>
 
 <div class="wrap">
-  <!-- VIEW 1: PUBLIC HOME SUMMARY -->
+  <!-- VIEW 1: PUBLIC HOME SUMMARY (DYNAMIC DROPDOWN KPI FILTER) -->
   <div id="view-home">
     <div class="card">
-      <div class="section-title">Municipality of Siay Overview</div>
-      <div class="kpi-grid" id="muniKpis"></div>
-      <div class="note" id="lastUpdatedNote">Syncing latest data...</div>
-    </div>
+      <div class="section-title" id="homeKpiTitle">Municipality of Siay Overview</div>
 
-    <div class="card">
-      <div class="section-title">Barangay Directory (Tap for Records)</div>
-      <input type="text" id="brgySearch" placeholder="Search barangay..." oninput="renderBrgyList()">
-      <div id="brgyList" style="margin-top:10px;"></div>
+      <label style="margin-top:0;">Filter Overview by Barangay</label>
+      <select id="homeBrgyFilter" onchange="renderHomeKpis()">
+        <option value="__ALL__">All Barangays (Municipality of Siay)</option>
+      </select>
+
+      <div class="kpi-grid" id="muniKpis" style="margin-top:12px;"></div>
+      <div class="note" id="lastUpdatedNote">Syncing latest data...</div>
+
+      <button id="homeOpenBrgyBtn" class="btn btn-secondary hidden" onclick="jumpToSelectedHomeBrgy()">Open Selected Barangay Records &rarr;</button>
     </div>
   </div>
 
-  <!-- VIEW 2: BARANGAY DEEP DIVE (PIN PROTECTED) -->
+  <!-- VIEW 2: BARANGAY DEEP DIVE (PIN PROTECTED + COMPACT LISTBOX) -->
   <div id="view-brgy" class="hidden">
     <div class="card">
       <div class="section-title">Barangay Sanitation Records</div>
@@ -84,22 +156,26 @@
 
       <div id="brgyUnlockedBox" class="hidden">
         <div class="kpi-grid" id="brgyKpis" style="margin-top:12px;"></div>
-        <label>Filter Households</label>
+
+        <label>Filter Status</label>
         <div class="pill-group" id="hhFilters">
           <button class="pill active" onclick="setHhFilter('ALL', this)">All</button>
           <button class="pill" onclick="setHhFilter('DOUBTFUL_WATER', this)">Doubtful Water</button>
-          <button class="pill" onclick="setHhFilter('UNSANITARY', this)">Unsanitary / No Toilet</button>
-          <button class="pill" onclick="setHhFilter('SHARED', this)">Shared Toilet</button>
-          <button class="pill" onclick="setHhFilter('UNSAT_WASTE', this)">Unsatisfactory Waste</button>
-          <button class="pill" onclick="setHhFilter('INCOMPLETE', this)">Incomplete Sanitation</button>
+          <button class="pill" onclick="setHhFilter('UNSANITARY', this)">Unsanitary</button>
+          <button class="pill" onclick="setHhFilter('SHARED', this)">Shared</button>
+          <button class="pill" onclick="setHhFilter('UNSAT_WASTE', this)">Unsat. Waste</button>
+          <button class="pill" onclick="setHhFilter('INCOMPLETE', this)">Incomplete</button>
         </div>
-        <input type="text" id="hhSearch" placeholder="Search household head or purok..." style="margin-top:8px;" oninput="renderHouseholds()">
-        <div id="hhList" style="margin-top:10px;"></div>
+
+        <label>Search Saved Records (<span id="hhMatchCount">0</span>)</label>
+        <input type="text" id="hhSearch" placeholder="Type household head, purok, water, or toilet..." oninput="renderHouseholds()">
+
+        <div class="hh-listbox" id="hhList"></div>
       </div>
     </div>
   </div>
 
-  <!-- VIEW 3: ENCODER FORM (OFFLINE QUEUE + AUTO-SYNC) -->
+  <!-- VIEW 3: ENCODER FORM (CREATE & UPDATE SUPPORT) -->
   <div id="view-encode" class="hidden">
     <div id="encoderLockCard" class="card">
       <div class="section-title">EHS Encoder Access</div>
@@ -110,6 +186,14 @@
     </div>
 
     <div id="encoderFormCard" class="card hidden">
+      <div id="editModeBanner" class="edit-banner hidden">
+        <div>
+          <strong>Editing Saved Record</strong><br>
+          <span id="editModeLabel"></span>
+        </div>
+        <button type="button" class="pill" style="background:#fff;" onclick="cancelEditMode()">Cancel Edit</button>
+      </div>
+
       <div class="section-title">Location (Stays Locked for Fast Entry)</div>
       <label>Barangay</label>
       <select id="encBrgy"></select>
@@ -190,7 +274,7 @@
         <button type="button" class="pill unsan" onclick="pickPill(this,'waste','Unsatisfactory')">Unsatisfactory</button>
       </div>
 
-      <button class="btn" onclick="saveHousehold()">Save Household Record</button>
+      <button class="btn" id="saveRecordBtn" onclick="saveHousehold()">Save Household Record</button>
       <button class="btn btn-secondary" onclick="syncQueue()">Sync Pending Now (<span id="pendingCount">0</span>)</button>
     </div>
   </div>
@@ -218,6 +302,7 @@
   let adminPin = localStorage.getItem('siay_admin_pin') || '';
   let currentBrgyRecords = [];
   let activeHhFilter = 'ALL';
+  let editingRecordId = null;
 
   const formState = {
     ses: 'NHTS',
@@ -250,6 +335,14 @@
       sel.innerHTML = list.map(b => `<option value="${b}">${b}</option>`).join('');
       if (prev && list.includes(prev)) sel.value = prev;
     });
+
+    const homeSel = document.getElementById('homeBrgyFilter');
+    const prevHome = homeSel.value;
+    homeSel.innerHTML = `<option value="__ALL__">All Barangays (Municipality of Siay)</option>` +
+      list.map(b => `<option value="${b}">${b}</option>`).join('');
+    if (prevHome && (prevHome === '__ALL__' || list.includes(prevHome))) {
+      homeSel.value = prevHome;
+    }
   }
 
   function switchTab(tab) {
@@ -290,33 +383,35 @@
 
   function renderSummary() {
     if (!summaryData) return;
-    document.getElementById('muniKpis').innerHTML = kpiCardsHtml(summaryData.muni);
+    renderHomeKpis();
     document.getElementById('lastUpdatedNote').textContent = 'Last synced: ' + new Date(summaryData.updatedAt).toLocaleString();
-    renderBrgyList();
   }
 
-  function renderBrgyList() {
+  function renderHomeKpis() {
     if (!summaryData) return;
-    const q = document.getElementById('brgySearch').value.toLowerCase();
-    const list = summaryData.barangays.filter(b => b.toLowerCase().includes(q));
-    document.getElementById('brgyList').innerHTML = list.map(b => {
-      const s = summaryData.stats[b] || { total: 0, completeSan: 0 };
-      return `
-        <div class="brgy-item" onclick="openBarangay('${b}')">
-          <div>
-            <strong>${b}</strong>
-            <div class="note" style="margin:2px 0 0;">Complete Sanitation: ${pct(s.completeSan, s.total)}</div>
-          </div>
-          <span class="badge">${s.total} HH</span>
-        </div>
-      `;
-    }).join('');
+    const selected = document.getElementById('homeBrgyFilter').value;
+    const titleEl = document.getElementById('homeKpiTitle');
+    const jumpBtn = document.getElementById('homeOpenBrgyBtn');
+
+    if (selected === '__ALL__') {
+      titleEl.textContent = 'Municipality of Siay Overview';
+      document.getElementById('muniKpis').innerHTML = kpiCardsHtml(summaryData.muni);
+      jumpBtn.classList.add('hidden');
+    } else {
+      titleEl.textContent = 'Barangay ' + selected + ' Overview';
+      const s = summaryData.stats[selected] || { total: 0, nhts: 0, safeWater: 0, safelyWater: 0, sanitaryToilet: 0, basicSan: 0, safelySan: 0, satWaste: 0, completeSan: 0 };
+      document.getElementById('muniKpis').innerHTML = kpiCardsHtml(s);
+      jumpBtn.classList.remove('hidden');
+    }
   }
 
-  function openBarangay(b) {
-    document.getElementById('brgySelect').value = b;
-    resetBrgyLock();
-    switchTab('brgy');
+  function jumpToSelectedHomeBrgy() {
+    const selected = document.getElementById('homeBrgyFilter').value;
+    if (selected && selected !== '__ALL__') {
+      document.getElementById('brgySelect').value = selected;
+      resetBrgyLock();
+      switchTab('brgy');
+    }
   }
 
   function resetBrgyLock() {
@@ -353,10 +448,10 @@
   }
 
   function renderHouseholds() {
-    const q = document.getElementById('hhSearch').value.toLowerCase();
+    const q = document.getElementById('hhSearch').value.toLowerCase().trim();
     const filtered = currentBrgyRecords.filter(r => {
-      const matchText = (r.head + ' ' + r.purok).toLowerCase().includes(q);
-      if (!matchText) return false;
+      const searchable = `${r.head} ${r.purok} ${r.ses} ${r.water} ${r.toiletType} ${r.waste}`.toLowerCase();
+      if (q && !searchable.includes(q)) return false;
       if (activeHhFilter === 'DOUBTFUL_WATER') return r.safeWater === 'NO';
       if (activeHhFilter === 'UNSANITARY') return r.toiletCat === 'Unsanitary';
       if (activeHhFilter === 'SHARED') return r.shared === 'Yes';
@@ -365,19 +460,93 @@
       return true;
     });
 
+    document.getElementById('hhMatchCount').textContent = filtered.length;
+
     document.getElementById('hhList').innerHTML = filtered.length === 0
-      ? '<div class="note">No matching households found.</div>'
-      : filtered.map(r => `
-        <div class="hh-row">
-          <div><strong>${r.head}</strong> <span class="note">(${r.purok} • ${r.ses})</span></div>
-          <div>
-            <span class="tag ${r.safeWater === 'YES' ? 'tag-ok' : 'tag-warn'}">Water: ${r.water}</span>
-            <span class="tag ${r.basicSan === 'YES' ? 'tag-ok' : 'tag-warn'}">${r.toiletType}${r.shared === 'Yes' ? ' (Shared)' : ''}</span>
-            <span class="tag ${r.satWaste === 'YES' ? 'tag-ok' : 'tag-warn'}">Waste: ${r.waste}</span>
-            <span class="tag ${r.completeSan === 'YES' ? 'tag-ok' : 'tag-warn'}">${r.completeSan === 'YES' ? 'Complete Sanitation' : 'Incomplete'}</span>
+      ? '<div class="note" style="padding:14px; text-align:center;">No matching households found.</div>'
+      : filtered.map(r => {
+        const isComplete = r.completeSan === 'YES';
+        const safeId = String(r.id).replace(/'/g, "\\'");
+        return `
+          <div class="hh-item">
+            <div class="hh-main">
+              <div class="hh-head-line">
+                <span class="status-dot ${isComplete ? 'dot-ok' : 'dot-warn'}" title="${isComplete ? 'Complete Sanitation' : 'Incomplete Sanitation'}"></span>
+                <span>${r.head}</span>
+              </div>
+              <div class="hh-sub-line">${r.purok} • ${r.ses} • ${r.water} • ${r.toiletType}${r.shared === 'Yes' ? ' (Shared)' : ''}</div>
+            </div>
+            <button type="button" class="edit-btn" title="Edit Record" onclick="startEditRecord('${safeId}')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+              </svg>
+            </button>
           </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
+  }
+
+  function startEditRecord(recordId) {
+    const rec = currentBrgyRecords.find(r => String(r.id) === String(recordId));
+    if (!rec) return;
+
+    editingRecordId = String(rec.id);
+
+    // Populate text & select fields
+    document.getElementById('encBrgy').value = rec.barangay || document.getElementById('brgySelect').value;
+    document.getElementById('encPurok').value = rec.purok || '';
+    document.getElementById('encDate').value = rec.date || new Date().toISOString().slice(0, 10);
+    document.getElementById('encHead').value = rec.head || '';
+
+    // Restore pill selections
+    setPillByValue('ses', rec.ses || 'NHTS');
+    setPillByValue('water', rec.water || 'Level I');
+    setPillByValue('onPremises', rec.onPremises || 'Yes');
+    setToiletByValue(rec.toiletCat || 'Sanitary', rec.toiletType || 'Pour/Flush w/ Septic Tank');
+    setPillByValue('shared', rec.shared || 'No');
+    setPillByValue('excretaSafe', rec.excretaSafe || 'Yes');
+    setPillByValue('waste', rec.waste || 'Waste Segregation');
+
+    // Update UI to Edit Mode
+    document.getElementById('editModeBanner').classList.remove('hidden');
+    document.getElementById('editModeLabel').textContent = `${rec.head} (${rec.purok})`;
+    const saveBtn = document.getElementById('saveRecordBtn');
+    saveBtn.textContent = 'Update Household Record';
+    saveBtn.style.background = '#d97706';
+
+    switchTab('encode');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function cancelEditMode() {
+    editingRecordId = null;
+    document.getElementById('encHead').value = '';
+    document.getElementById('editModeBanner').classList.add('hidden');
+    const saveBtn = document.getElementById('saveRecordBtn');
+    saveBtn.textContent = 'Save Household Record';
+    saveBtn.style.background = '#0284c7';
+  }
+
+  function setPillByValue(field, val) {
+    formState[field] = val;
+    const group = document.querySelector(`[data-field="${field}"]`);
+    if (!group) return;
+    group.querySelectorAll('.pill').forEach(btn => {
+      const clickAttr = btn.getAttribute('onclick') || '';
+      btn.classList.toggle('active', clickAttr.includes(`'${val}'`));
+    });
+  }
+
+  function setToiletByValue(cat, type) {
+    formState.toiletCat = cat;
+    formState.toiletType = type;
+    document.querySelectorAll('[data-field="toilet"] .pill').forEach(btn => {
+      const clickAttr = btn.getAttribute('onclick') || '';
+      btn.classList.toggle('active', clickAttr.includes(`'${type}'`));
+    });
+    const isSan = cat === 'Sanitary';
+    document.getElementById('sanitaryFollowups').classList.toggle('hidden', !isSan);
   }
 
   async function unlockEncoder() {
@@ -414,12 +583,18 @@
   }
 
   function saveHousehold() {
+    if (!adminPin) {
+      alert('Please unlock the Encoder tab with your Master PIN first before saving or updating records.');
+      switchTab('encode');
+      return;
+    }
     const head = document.getElementById('encHead').value.trim();
     const purok = document.getElementById('encPurok').value.trim();
     if (!head || !purok) return alert('Please enter Purok and Household Head name.');
 
+    const recordId = editingRecordId || ('HH-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
     const record = {
-      id: 'HH-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      id: recordId,
       date: document.getElementById('encDate').value,
       barangay: document.getElementById('encBrgy').value,
       purok,
@@ -427,9 +602,38 @@
       ...formState
     };
 
-    queue.push(record);
+    // Replace existing pending item if editing same ID in offline queue
+    const existingIdx = queue.findIndex(qItem => String(qItem.id) === String(recordId));
+    if (existingIdx > -1) {
+      queue[existingIdx] = record;
+    } else {
+      queue.push(record);
+    }
     localStorage.setItem('siay_queue', JSON.stringify(queue));
-    document.getElementById('encHead').value = '';
+
+    // Also update local unlocked list immediately if viewing that barangay
+    const brgyIdx = currentBrgyRecords.findIndex(r => String(r.id) === String(recordId));
+    if (brgyIdx > -1) {
+      const safeWater = (record.water === 'Level I' || record.water === 'Level II' || record.water === 'Level III') ? 'YES' : 'NO';
+      const basicSan = (record.toiletCat === 'Sanitary' && record.shared === 'No') ? 'YES' : 'NO';
+      const satWaste = (record.waste && record.waste !== 'Unsatisfactory') ? 'YES' : 'NO';
+      currentBrgyRecords[brgyIdx] = {
+        ...currentBrgyRecords[brgyIdx],
+        ...record,
+        safeWater,
+        basicSan,
+        satWaste,
+        completeSan: (safeWater === 'YES' && basicSan === 'YES' && satWaste === 'YES') ? 'YES' : 'NO'
+      };
+      renderHouseholds();
+    }
+
+    if (editingRecordId) {
+      cancelEditMode();
+    } else {
+      document.getElementById('encHead').value = '';
+    }
+
     updateSyncUI();
     syncQueue();
   }
@@ -461,6 +665,8 @@
         localStorage.setItem('siay_queue', '[]');
         updateSyncUI();
         fetchSummary();
+      } else if (data.error) {
+        alert('Sync error: ' + data.error);
       }
     } catch (e) {
       updateSyncUI();
