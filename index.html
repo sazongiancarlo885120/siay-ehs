@@ -32,8 +32,24 @@
   .pill { border: 1.5px solid #cbd5e1; background: #f8fafc; color: #334155; padding: 7px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
   .pill.active { background: #0284c7; color: #fff; border-color: #0284c7; }
   .pill.unsan.active { background: #dc2626; border-color: #dc2626; }
-  .btn { width: 100%; padding: 12px; border: none; border-radius: 9px; font-size: 0.95rem; font-weight: 700; cursor: pointer; background: #0284c7; color: #fff; margin-top: 12px; }
+  .btn { width: 100%; padding: 12px; border: none; border-radius: 9px; font-size: 0.95rem; font-weight: 700; cursor: pointer; background: #0284c7; color: #fff; margin-top: 10px; }
   .btn-secondary { background: #e2e8f0; color: #0f172a; }
+
+  .save-status {
+    margin-top: 12px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+  }
+  .save-status.pending {
+    background: #fef3c7;
+    color: #92400e;
+    border-color: #fcd34d;
+  }
 
   /* Role Status Bar */
   .role-bar {
@@ -304,6 +320,7 @@
           <button type="button" class="pill unsan" onclick="pickPill(this,'waste','Unsatisfactory')">Unsatisfactory</button>
         </div>
 
+        <div id="saveStatusMsg" class="save-status hidden"></div>
         <button class="btn" id="saveRecordBtn" onclick="saveHousehold()">Save Household Record</button>
         <button class="btn btn-secondary" onclick="syncQueue()">Sync Pending Now (<span id="pendingCount">0</span>)</button>
       </div>
@@ -328,7 +345,6 @@
 </div>
 
 <script>
-  // PASTE YOUR DEPLOYED GOOGLE APPS SCRIPT WEB APP URL BELOW:
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxRh7BUFH7Vtt9-WnAlF6cFYhRlGbId1uM1Tmb_iFe6ZQMwgkO9gfWYuwj74bIPNQY3/exec";
 
   const IDLE_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes idle auto-lock
@@ -359,6 +375,7 @@
   let encViewRecords = [];
   let activeHhFilter = 'ALL';
   let editingRecordId = null;
+  let lastSavedLabel = '';
 
   const formState = {
     ses: 'NHTS',
@@ -378,6 +395,14 @@
     setupIdleListeners();
     updateSyncUI();
     fetchSummary();
+  }
+
+  function setSaveStatus(msg, isPending = false) {
+    const el = document.getElementById('saveStatusMsg');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    el.classList.toggle('pending', isPending);
   }
 
   function setupIdleListeners() {
@@ -409,6 +434,9 @@
     brgyViewRecords = [];
     encViewRecords = [];
     cancelEditMode();
+
+    const statusEl = document.getElementById('saveStatusMsg');
+    if (statusEl) statusEl.classList.add('hidden');
 
     // Lock Encode tab
     document.getElementById('adminPinInput').value = '';
@@ -529,7 +557,6 @@
       const data = await res.json();
       if (!data.ok) return alert(data.error || 'Invalid PIN');
 
-      // Also store valid session auth so tapping Edit goes straight into Encode Data
       sessionAuth = {
         pin: pin,
         role: data.role || 'BARANGAY',
@@ -538,7 +565,6 @@
       };
       applyEncoderSessionUI();
 
-      // Latest first display
       brgyViewRecords = (data.records || []).slice().reverse();
       document.getElementById('brgyPinBox').classList.add('hidden');
       document.getElementById('brgyUnlockedBox').classList.remove('hidden');
@@ -613,7 +639,6 @@
 
     editingRecordId = String(rec.id);
 
-    // Populate text & select fields
     if (sessionAuth.role === 'ADMIN') {
       document.getElementById('encBrgy').value = rec.barangay || document.getElementById('brgySelect').value;
     } else if (sessionAuth.barangay) {
@@ -623,7 +648,6 @@
     document.getElementById('encDate').value = rec.date || new Date().toISOString().slice(0, 10);
     document.getElementById('encHead').value = rec.head || '';
 
-    // Restore pill selections
     setPillByValue('ses', rec.ses || 'NHTS');
     setPillByValue('water', rec.water || 'Level I');
     setPillByValue('onPremises', rec.onPremises || 'Yes');
@@ -632,7 +656,6 @@
     setPillByValue('excretaSafe', rec.excretaSafe || 'Yes');
     setPillByValue('waste', rec.waste || 'Waste Segregation');
 
-    // Update UI to Edit Mode
     document.getElementById('editModeBanner').classList.remove('hidden');
     document.getElementById('editModeLabel').textContent = `${rec.head} (${rec.purok})`;
     const saveBtn = document.getElementById('saveRecordBtn');
@@ -742,7 +765,6 @@
         container.innerHTML = `<div class="note" style="padding:14px; text-align:center;">${data.error || 'Unable to load records.'}</div>`;
         return;
       }
-      // Reverse so the latest saved record appears at the very top of the listbox
       encViewRecords = (data.records || []).slice().reverse();
       renderHouseholds('encode');
     } catch (e) {
@@ -782,6 +804,7 @@
 
     if (!head || !purok) return alert('Please enter Purok and Household Head name.');
 
+    const actionVerb = editingRecordId ? 'Updated' : 'Saved';
     const recordId = editingRecordId || ('HH-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
     const record = {
       id: recordId,
@@ -792,7 +815,6 @@
       ...formState
     };
 
-    // Replace existing pending item if editing same ID in offline queue
     const existingIdx = queue.findIndex(qItem => String(qItem.id) === String(recordId));
     if (existingIdx > -1) {
       queue[existingIdx] = record;
@@ -801,7 +823,6 @@
     }
     localStorage.setItem('siay_queue', JSON.stringify(queue));
 
-    // Compute flags locally for instant UI feedback in latest-first listboxes
     const safeWater = (record.water === 'Level I' || record.water === 'Level II' || record.water === 'Level III') ? 'YES' : 'NO';
     const basicSan = (record.toiletCat === 'Sanitary' && record.shared === 'No') ? 'YES' : 'NO';
     const satWaste = (record.waste && record.waste !== 'Unsatisfactory') ? 'YES' : 'NO';
@@ -813,7 +834,6 @@
       completeSan: (safeWater === 'YES' && basicSan === 'YES' && satWaste === 'YES') ? 'YES' : 'NO'
     };
 
-    // Update Encode tab listbox (latest on top)
     const encIdx = encViewRecords.findIndex(r => String(r.id) === String(recordId));
     if (encIdx > -1) {
       encViewRecords[encIdx] = { ...encViewRecords[encIdx], ...enriched };
@@ -822,7 +842,6 @@
     }
     renderHouseholds('encode');
 
-    // Update Barangay View listbox if currently viewing same barangay
     if (document.getElementById('brgySelect').value === brgy && !document.getElementById('brgyUnlockedBox').classList.contains('hidden')) {
       const brgyIdx = brgyViewRecords.findIndex(r => String(r.id) === String(recordId));
       if (brgyIdx > -1) {
@@ -832,6 +851,12 @@
       }
       renderHouseholds('brgy');
     }
+
+    lastSavedLabel = `${actionVerb} "${head}" (${purok})`;
+    setSaveStatus(
+      navigator.onLine ? `${lastSavedLabel} — syncing to sheet...` : `${lastSavedLabel} offline — queued to sync.`,
+      true
+    );
 
     if (editingRecordId) {
       cancelEditMode();
@@ -873,6 +898,9 @@
       if (data.ok) {
         queue = [];
         localStorage.setItem('siay_queue', '[]');
+        if (lastSavedLabel) {
+          setSaveStatus(`${lastSavedLabel} — synced to Google Sheets.`, false);
+        }
         updateSyncUI();
         fetchSummary();
         loadEncodeBarangayRecords();
@@ -880,6 +908,9 @@
         alert('Sync error: ' + data.error);
       }
     } catch (e) {
+      if (lastSavedLabel && queue.length > 0) {
+        setSaveStatus(`${lastSavedLabel} — saved offline (${queue.length} pending).`, true);
+      }
       updateSyncUI();
     }
   }
