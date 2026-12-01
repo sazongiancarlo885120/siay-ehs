@@ -9,10 +9,12 @@
 <style>
   * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
   body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 76px; }
-  header { background: #0f172a; color: #fff; padding: 14px 16px; position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; }
+  header { background: #0f172a; color: #fff; padding: 12px 16px; position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   header h1 { font-size: 1.02rem; margin: 0; }
+  .header-actions { display: flex; align-items: center; gap: 6px; }
   .sync-pill { font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #1e293b; color: #38bdf8; border: 1px solid #334155; cursor: pointer; }
   .sync-pill.offline { color: #fbbf24; border-color: #b45309; }
+  .lock-pill { font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #7f1d1d; color: #fecaca; border: 1px solid #991b1b; cursor: pointer; }
   .wrap { max-width: 680px; margin: 0 auto; padding: 14px; }
   .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
   .section-title { font-size: 0.85rem; font-weight: 800; color: #0369a1; text-transform: uppercase; letter-spacing: 0.03em; margin: 0 0 10px; }
@@ -25,17 +27,32 @@
   label { display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin: 10px 0 5px; }
   input, select { width: 100%; padding: 10px 12px; font-size: 0.95rem; border: 1.5px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a; }
   input:focus, select:focus { outline: none; border-color: #0284c7; }
+  select:disabled { background: #f1f5f9; color: #334155; font-weight: 700; }
   .pill-group { display: flex; flex-wrap: wrap; gap: 6px; }
   .pill { border: 1.5px solid #cbd5e1; background: #f8fafc; color: #334155; padding: 7px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
   .pill.active { background: #0284c7; color: #fff; border-color: #0284c7; }
   .pill.unsan.active { background: #dc2626; border-color: #dc2626; }
   .btn { width: 100%; padding: 12px; border: none; border-radius: 9px; font-size: 0.95rem; font-weight: 700; cursor: pointer; background: #0284c7; color: #fff; margin-top: 12px; }
   .btn-secondary { background: #e2e8f0; color: #0f172a; }
-  .btn-warn { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+
+  /* Role Status Bar */
+  .role-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e3a8a;
+    padding: 8px 12px;
+    border-radius: 9px;
+    font-size: 0.78rem;
+    margin-bottom: 12px;
+  }
 
   /* Compact Scrollable Household Listbox */
   .hh-listbox {
-    margin-top: 10px;
+    margin-top: 8px;
     border: 1.5px solid #cbd5e1;
     border-radius: 10px;
     max-height: 360px;
@@ -120,7 +137,10 @@
 
 <header>
   <h1>Siay EHS Sanitation</h1>
-  <span class="sync-pill" id="syncBadge" onclick="syncQueue()">Checking...</span>
+  <div class="header-actions">
+    <button id="lockSessionBtn" class="lock-pill hidden" onclick="lockAllSessions('Session locked manually.')">Lock</button>
+    <span class="sync-pill" id="syncBadge" onclick="syncQueue()">Checking...</span>
+  </div>
 </header>
 
 <div class="wrap">
@@ -149,7 +169,7 @@
       <select id="brgySelect" onchange="resetBrgyLock()"></select>
 
       <div id="brgyPinBox">
-        <label>Enter Barangay Access PIN (Midwife / Nurse / Admin)</label>
+        <label>Enter Barangay or Admin PIN</label>
         <input type="password" id="brgyPinInput" inputmode="numeric" placeholder="4-digit PIN">
         <button class="btn" onclick="unlockBarangay()">Unlock Barangay List</button>
       </div>
@@ -168,114 +188,135 @@
         </div>
 
         <label>Search Saved Records (<span id="hhMatchCount">0</span>)</label>
-        <input type="text" id="hhSearch" placeholder="Type household head, purok, water, or toilet..." oninput="renderHouseholds()">
+        <input type="text" id="hhSearch" placeholder="Type household head, purok, water, or toilet..." oninput="renderHouseholds('brgy')">
 
         <div class="hh-listbox" id="hhList"></div>
       </div>
     </div>
   </div>
 
-  <!-- VIEW 3: ENCODER FORM (CREATE & UPDATE SUPPORT) -->
+  <!-- VIEW 3: ENCODER FORM + LATEST-FIRST LISTBOX (ROLE-SCOPED) -->
   <div id="view-encode" class="hidden">
     <div id="encoderLockCard" class="card">
-      <div class="section-title">EHS Encoder Access</div>
-      <label>Master Encoder PIN</label>
-      <input type="password" id="adminPinInput" inputmode="numeric" placeholder="Enter Master PIN">
-      <button class="btn" onclick="unlockEncoder()">Unlock Encoding Form</button>
-      <div class="note">Once unlocked, your device stays ready to encode even offline.</div>
+      <div class="section-title">Encoder &amp; Midwife/Nurse Access</div>
+      <label>Enter Master Admin PIN or Barangay PIN</label>
+      <input type="password" id="adminPinInput" inputmode="numeric" placeholder="4-digit PIN">
+      <button class="btn" onclick="unlockEncoder()">Unlock Encoding &amp; Records</button>
+      <div class="note">
+        &bull; <strong>Barangay PIN:</strong> Unlocks encoding &amp; editing for your assigned barangay only.<br>
+        &bull; <strong>Master Admin PIN:</strong> Unlocks all 29 barangays.<br>
+        &bull; Auto-locks on page refresh or after 10 minutes of inactivity.
+      </div>
     </div>
 
-    <div id="encoderFormCard" class="card hidden">
-      <div id="editModeBanner" class="edit-banner hidden">
-        <div>
-          <strong>Editing Saved Record</strong><br>
-          <span id="editModeLabel"></span>
-        </div>
-        <button type="button" class="pill" style="background:#fff;" onclick="cancelEditMode()">Cancel Edit</button>
-      </div>
-
-      <div class="section-title">Location (Stays Locked for Fast Entry)</div>
-      <label>Barangay</label>
-      <select id="encBrgy"></select>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        <div>
-          <label>Purok / Sitio</label>
-          <input type="text" id="encPurok" placeholder="e.g. Purok 1">
-        </div>
-        <div>
-          <label>Date Inspected</label>
-          <input type="date" id="encDate">
-        </div>
-      </div>
-
-      <hr style="border:none; border-top:1px solid #e2e8f0; margin:14px 0;">
-      <div class="section-title">Part 1 — Water Supply</div>
-      <label>1. Name of Household Head (Family Name, First Name)</label>
-      <input type="text" id="encHead" placeholder="e.g. Dela Cruz, Juan">
-
-      <label>2. Socio-Economic Status</label>
-      <div class="pill-group" data-field="ses">
-        <button type="button" class="pill active" onclick="pickPill(this,'ses','NHTS')">NHTS</button>
-        <button type="button" class="pill" onclick="pickPill(this,'ses','NON-NHTS')">NON-NHTS</button>
-      </div>
-
-      <label>3. Type of Water Source</label>
-      <div class="pill-group" data-field="water">
-        <button type="button" class="pill active" onclick="pickPill(this,'water','Level I')">Level I</button>
-        <button type="button" class="pill" onclick="pickPill(this,'water','Level II')">Level II</button>
-        <button type="button" class="pill" onclick="pickPill(this,'water','Level III')">Level III</button>
-        <button type="button" class="pill unsan" onclick="pickPill(this,'water','Doubtful Source')">Doubtful Source</button>
-      </div>
-
-      <label>Water Source Located On Premises? (For Safely Managed)</label>
-      <div class="pill-group" data-field="onPremises">
-        <button type="button" class="pill active" onclick="pickPill(this,'onPremises','Yes')">Yes</button>
-        <button type="button" class="pill" onclick="pickPill(this,'onPremises','No')">No</button>
-      </div>
-
-      <hr style="border:none; border-top:1px solid #e2e8f0; margin:14px 0;">
-      <div class="section-title">Part 2 — Sanitation Facility</div>
-      <label>Sanitary Toilet Facility</label>
-      <div class="pill-group" data-field="toilet">
-        <button type="button" class="pill active" onclick="pickToilet(this,'Sanitary','Pour/Flush w/ Septic Tank')">Pour/Flush w/ Septic Tank</button>
-        <button type="button" class="pill" onclick="pickToilet(this,'Sanitary','VIP / Composting Toilet')">VIP / Composting</button>
-        <button type="button" class="pill" onclick="pickToilet(this,'Sanitary','Watersealed (Other Containment / For Improvement)')">Watersealed (Other Containment)</button>
-      </div>
-
-      <label>Or Unsanitary Toilet Facility</label>
-      <div class="pill-group" data-field="toilet">
-        <button type="button" class="pill unsan" onclick="pickToilet(this,'Unsanitary','Watersealed (Open Drain / No Containment)')">Watersealed (Open Drain)</button>
-        <button type="button" class="pill unsan" onclick="pickToilet(this,'Unsanitary','Overhung Latrine')">Overhung Latrine</button>
-        <button type="button" class="pill unsan" onclick="pickToilet(this,'Unsanitary','Open Pit Latrine')">Open Pit</button>
-        <button type="button" class="pill unsan" onclick="pickToilet(this,'Unsanitary','Without Toilet')">Without Toilet</button>
-      </div>
-
-      <div id="sanitaryFollowups">
-        <label>Shared with Other Household?</label>
-        <div class="pill-group" data-field="shared">
-          <button type="button" class="pill active" onclick="pickPill(this,'shared','No')">No (Not Shared)</button>
-          <button type="button" class="pill unsan" onclick="pickPill(this,'shared','Yes')">Yes (Shared)</button>
+    <div id="encoderFormCard" class="hidden">
+      <div class="card">
+        <div class="role-bar">
+          <div><strong id="encRoleBadge">Unlocked</strong></div>
+          <button type="button" class="pill" style="padding:4px 10px; background:#fff;" onclick="lockAllSessions('Session locked.')">Lock Now</button>
         </div>
 
-        <label>Sewerage / Excreta Safely Disposed In-Site?</label>
-        <div class="pill-group" data-field="excretaSafe">
-          <button type="button" class="pill active" onclick="pickPill(this,'excretaSafe','Yes')">Yes</button>
-          <button type="button" class="pill unsan" onclick="pickPill(this,'excretaSafe','No')">No</button>
+        <div id="editModeBanner" class="edit-banner hidden">
+          <div>
+            <strong>Editing Saved Record</strong><br>
+            <span id="editModeLabel"></span>
+          </div>
+          <button type="button" class="pill" style="background:#fff;" onclick="cancelEditMode()">Cancel Edit</button>
+        </div>
+
+        <div class="section-title">Location (Stays Locked for Fast Entry)</div>
+        <label>Barangay</label>
+        <select id="encBrgy" onchange="onEncBrgyChange()"></select>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div>
+            <label>Purok / Sitio</label>
+            <input type="text" id="encPurok" placeholder="e.g. Purok 1">
+          </div>
+          <div>
+            <label>Date Inspected</label>
+            <input type="date" id="encDate">
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid #e2e8f0; margin:14px 0;">
+        <div class="section-title">Part 1 — Water Supply</div>
+        <label>1. Name of Household Head (Family Name, First Name)</label>
+        <input type="text" id="encHead" placeholder="e.g. Dela Cruz, Juan">
+
+        <label>2. Socio-Economic Status</label>
+        <div class="pill-group" data-field="ses">
+          <button type="button" class="pill active" onclick="pickPill(this,'ses','NHTS')">NHTS</button>
+          <button type="button" class="pill" onclick="pickPill(this,'ses','NON-NHTS')">NON-NHTS</button>
+        </div>
+
+        <label>3. Type of Water Source</label>
+        <div class="pill-group" data-field="water">
+          <button type="button" class="pill active" onclick="pickPill(this,'water','Level I')">Level I</button>
+          <button type="button" class="pill" onclick="pickPill(this,'water','Level II')">Level II</button>
+          <button type="button" class="pill" onclick="pickPill(this,'water','Level III')">Level III</button>
+          <button type="button" class="pill unsan" onclick="pickPill(this,'water','Doubtful Source')">Doubtful Source</button>
+        </div>
+
+        <label>Water Source Located On Premises? (For Safely Managed)</label>
+        <div class="pill-group" data-field="onPremises">
+          <button type="button" class="pill active" onclick="pickPill(this,'onPremises','Yes')">Yes</button>
+          <button type="button" class="pill" onclick="pickPill(this,'onPremises','No')">No</button>
+        </div>
+
+        <hr style="border:none; border-top:1px solid #e2e8f0; margin:14px 0;">
+        <div class="section-title">Part 2 — Sanitation Facility</div>
+        <label>Sanitary Toilet Facility</label>
+        <div class="pill-group" data-field="toilet">
+          <button type="button" class="pill active" onclick="pickToilet(this,'Sanitary','Pour/Flush w/ Septic Tank')">Pour/Flush w/ Septic Tank</button>
+          <button type="button" class="pill" onclick="pickToilet(this,'Sanitary','VIP / Composting Toilet')">VIP / Composting</button>
+          <button type="button" class="pill" onclick="pickToilet(this,'Sanitary','Watersealed (Other Containment / For Improvement)')">Watersealed (Other Containment)</button>
+        </div>
+
+        <label>Or Unsanitary Toilet Facility</label>
+        <div class="pill-group" data-field="toilet">
+          <button type="button" class="pill unsan" onclick="pickToilet(this,'Unsanitary','Watersealed (Open Drain / No Containment)')">Watersealed (Open Drain)</button>
+          <button type="button" class="pill unsan" onclick="pickToilet(this,'Unsanitary','Overhung Latrine')">Overhung Latrine</button>
+          <button type="button" class="pill unsan" onclick="pickToilet(this,'Unsanitary','Open Pit Latrine')">Open Pit</button>
+          <button type="button" class="pill unsan" onclick="pickToilet(this,'Unsanitary','Without Toilet')">Without Toilet</button>
+        </div>
+
+        <div id="sanitaryFollowups">
+          <label>Shared with Other Household?</label>
+          <div class="pill-group" data-field="shared">
+            <button type="button" class="pill active" onclick="pickPill(this,'shared','No')">No (Not Shared)</button>
+            <button type="button" class="pill unsan" onclick="pickPill(this,'shared','Yes')">Yes (Shared)</button>
+          </div>
+
+          <label>Sewerage / Excreta Safely Disposed In-Site?</label>
+          <div class="pill-group" data-field="excretaSafe">
+            <button type="button" class="pill active" onclick="pickPill(this,'excretaSafe','Yes')">Yes</button>
+            <button type="button" class="pill unsan" onclick="pickPill(this,'excretaSafe','No')">No</button>
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid #e2e8f0; margin:14px 0;">
+        <div class="section-title">Part 3 — Solid Waste Management</div>
+        <div class="pill-group" data-field="waste">
+          <button type="button" class="pill active" onclick="pickPill(this,'waste','Waste Segregation')">Waste Segregation</button>
+          <button type="button" class="pill" onclick="pickPill(this,'waste','Backyard Composting')">Backyard Composting</button>
+          <button type="button" class="pill" onclick="pickPill(this,'waste','Material Recovery Facility (MRF)')">MRF</button>
+          <button type="button" class="pill" onclick="pickPill(this,'waste','Segregation + Municipal Collection')">Segregation + Municipal Collection</button>
+          <button type="button" class="pill unsan" onclick="pickPill(this,'waste','Unsatisfactory')">Unsatisfactory</button>
+        </div>
+
+        <button class="btn" id="saveRecordBtn" onclick="saveHousehold()">Save Household Record</button>
+        <button class="btn btn-secondary" onclick="syncQueue()">Sync Pending Now (<span id="pendingCount">0</span>)</button>
+      </div>
+
+      <!-- LATEST-FIRST SAVED RECORDS LISTBOX INSIDE ENCODE TAB -->
+      <div class="card">
+        <div class="section-title">Saved Records — <span id="encListBrgyName">Selected Barangay</span> (Latest First)</div>
+        <label style="margin-top:0;">Search Saved Records (<span id="encMatchCount">0</span>)</label>
+        <input type="text" id="encHhSearch" placeholder="Filter as you type (name, purok, water, toilet)..." oninput="renderHouseholds('encode')">
+        <div class="hh-listbox" id="encHhList">
+          <div class="note" style="padding:14px; text-align:center;">Loading barangay records...</div>
         </div>
       </div>
-
-      <hr style="border:none; border-top:1px solid #e2e8f0; margin:14px 0;">
-      <div class="section-title">Part 3 — Solid Waste Management</div>
-      <div class="pill-group" data-field="waste">
-        <button type="button" class="pill active" onclick="pickPill(this,'waste','Waste Segregation')">Waste Segregation</button>
-        <button type="button" class="pill" onclick="pickPill(this,'waste','Backyard Composting')">Backyard Composting</button>
-        <button type="button" class="pill" onclick="pickPill(this,'waste','Material Recovery Facility (MRF)')">MRF</button>
-        <button type="button" class="pill" onclick="pickPill(this,'waste','Segregation + Municipal Collection')">Segregation + Municipal Collection</button>
-        <button type="button" class="pill unsan" onclick="pickPill(this,'waste','Unsatisfactory')">Unsatisfactory</button>
-      </div>
-
-      <button class="btn" id="saveRecordBtn" onclick="saveHousehold()">Save Household Record</button>
-      <button class="btn btn-secondary" onclick="syncQueue()">Sync Pending Now (<span id="pendingCount">0</span>)</button>
     </div>
   </div>
 </div>
@@ -290,6 +331,8 @@
   // PASTE YOUR DEPLOYED GOOGLE APPS SCRIPT WEB APP URL BELOW:
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxRh7BUFH7Vtt9-WnAlF6cFYhRlGbId1uM1Tmb_iFe6ZQMwgkO9gfWYuwj74bIPNQY3/exec";
 
+  const IDLE_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes idle auto-lock
+
   const DEFAULT_BARANGAYS = [
     "Bagong Silang","Balagon","Balingasan","Balucanan","Bataan","Batu","Buyogan",
     "Camanga","Coloran","Dacanay","Kimos","Labasan","Lagting","Laih","Logpond",
@@ -297,10 +340,23 @@
     "Paruk","Poblacion","Princesa Sumama","Salinding","San Isidro","Sibuguey","Siloh","Villagracia"
   ];
 
+  // Clear any legacy persistent PIN from older versions
+  localStorage.removeItem('siay_admin_pin');
+
   let summaryData = JSON.parse(localStorage.getItem('siay_summary') || 'null');
   let queue = JSON.parse(localStorage.getItem('siay_queue') || '[]');
-  let adminPin = localStorage.getItem('siay_admin_pin') || '';
-  let currentBrgyRecords = [];
+
+  // Session-only auth state (clears on refresh, manual lock, or 10-min idle)
+  let sessionAuth = {
+    pin: '',
+    role: '',      // 'ADMIN' or 'BARANGAY'
+    barangay: '',  // '__ALL__' or specific barangay name
+    staff: ''
+  };
+
+  let idleTimer = null;
+  let brgyViewRecords = [];
+  let encViewRecords = [];
   let activeHhFilter = 'ALL';
   let editingRecordId = null;
 
@@ -319,13 +375,52 @@
     document.getElementById('encDate').value = new Date().toISOString().slice(0, 10);
     populateBarangayDropdowns(summaryData ? summaryData.barangays : DEFAULT_BARANGAYS);
     if (summaryData) renderSummary();
-    if (adminPin) {
-      document.getElementById('encoderLockCard').classList.add('hidden');
-      document.getElementById('encoderFormCard').classList.remove('hidden');
-    }
+    setupIdleListeners();
     updateSyncUI();
     fetchSummary();
-    syncQueue();
+  }
+
+  function setupIdleListeners() {
+    ['click', 'keydown', 'touchstart', 'input'].forEach(evt => {
+      document.addEventListener(evt, resetIdleTimer, { passive: true });
+    });
+  }
+
+  function resetIdleTimer() {
+    if (idleTimer) clearTimeout(idleTimer);
+    if (isSessionUnlocked()) {
+      idleTimer = setTimeout(() => {
+        lockAllSessions('Session locked due to 10 minutes of inactivity.');
+      }, IDLE_TIMEOUT_MS);
+    }
+  }
+
+  function isSessionUnlocked() {
+    const brgyOpen = !document.getElementById('brgyUnlockedBox').classList.contains('hidden');
+    return Boolean(sessionAuth.pin) || brgyOpen;
+  }
+
+  function updateHeaderLockBtn() {
+    document.getElementById('lockSessionBtn').classList.toggle('hidden', !isSessionUnlocked());
+  }
+
+  function lockAllSessions(reason) {
+    sessionAuth = { pin: '', role: '', barangay: '', staff: '' };
+    brgyViewRecords = [];
+    encViewRecords = [];
+    cancelEditMode();
+
+    // Lock Encode tab
+    document.getElementById('adminPinInput').value = '';
+    document.getElementById('encoderLockCard').classList.remove('hidden');
+    document.getElementById('encoderFormCard').classList.add('hidden');
+    document.getElementById('encBrgy').disabled = false;
+
+    // Lock Barangay View tab
+    resetBrgyLock();
+    updateHeaderLockBtn();
+
+    if (reason) alert(reason);
   }
 
   function populateBarangayDropdowns(list) {
@@ -376,6 +471,9 @@
         summaryData = data;
         localStorage.setItem('siay_summary', JSON.stringify(data));
         populateBarangayDropdowns(data.barangays);
+        if (sessionAuth.role === 'BARANGAY' && sessionAuth.barangay) {
+          document.getElementById('encBrgy').value = sessionAuth.barangay;
+        }
         renderSummary();
       }
     } catch (e) {}
@@ -418,6 +516,8 @@
     document.getElementById('brgyPinBox').classList.remove('hidden');
     document.getElementById('brgyUnlockedBox').classList.add('hidden');
     document.getElementById('brgyPinInput').value = '';
+    brgyViewRecords = [];
+    updateHeaderLockBtn();
   }
 
   async function unlockBarangay() {
@@ -428,13 +528,26 @@
       const res = await fetch(`${SCRIPT_URL}?action=barangay&barangay=${encodeURIComponent(brgy)}&pin=${encodeURIComponent(pin)}`);
       const data = await res.json();
       if (!data.ok) return alert(data.error || 'Invalid PIN');
-      currentBrgyRecords = data.records;
+
+      // Also store valid session auth so tapping Edit goes straight into Encode Data
+      sessionAuth = {
+        pin: pin,
+        role: data.role || 'BARANGAY',
+        barangay: data.role === 'ADMIN' ? '__ALL__' : brgy,
+        staff: data.staff || brgy
+      };
+      applyEncoderSessionUI();
+
+      // Latest first display
+      brgyViewRecords = (data.records || []).slice().reverse();
       document.getElementById('brgyPinBox').classList.add('hidden');
       document.getElementById('brgyUnlockedBox').classList.remove('hidden');
 
-      const s = (summaryData && summaryData.stats[brgy]) || { total: currentBrgyRecords.length, nhts: 0, safeWater: 0, safelyWater: 0, sanitaryToilet: 0, basicSan: 0, satWaste: 0, completeSan: 0 };
+      const s = (summaryData && summaryData.stats[brgy]) || { total: brgyViewRecords.length, nhts: 0, safeWater: 0, safelyWater: 0, sanitaryToilet: 0, basicSan: 0, satWaste: 0, completeSan: 0 };
       document.getElementById('brgyKpis').innerHTML = kpiCardsHtml(s);
-      renderHouseholds();
+      renderHouseholds('brgy');
+      updateHeaderLockBtn();
+      resetIdleTimer();
     } catch (e) {
       alert('Requires internet connection to unlock barangay household records.');
     }
@@ -444,25 +557,31 @@
     activeHhFilter = filter;
     document.querySelectorAll('#hhFilters .pill').forEach(p => p.classList.remove('active'));
     btn.classList.add('active');
-    renderHouseholds();
+    renderHouseholds('brgy');
   }
 
-  function renderHouseholds() {
-    const q = document.getElementById('hhSearch').value.toLowerCase().trim();
-    const filtered = currentBrgyRecords.filter(r => {
+  function renderHouseholds(context) {
+    const isEncode = context === 'encode';
+    const sourceList = isEncode ? encViewRecords : brgyViewRecords;
+    const q = document.getElementById(isEncode ? 'encHhSearch' : 'hhSearch').value.toLowerCase().trim();
+
+    const filtered = sourceList.filter(r => {
       const searchable = `${r.head} ${r.purok} ${r.ses} ${r.water} ${r.toiletType} ${r.waste}`.toLowerCase();
       if (q && !searchable.includes(q)) return false;
-      if (activeHhFilter === 'DOUBTFUL_WATER') return r.safeWater === 'NO';
-      if (activeHhFilter === 'UNSANITARY') return r.toiletCat === 'Unsanitary';
-      if (activeHhFilter === 'SHARED') return r.shared === 'Yes';
-      if (activeHhFilter === 'UNSAT_WASTE') return r.satWaste === 'NO';
-      if (activeHhFilter === 'INCOMPLETE') return r.completeSan === 'NO';
+      if (!isEncode) {
+        if (activeHhFilter === 'DOUBTFUL_WATER') return r.safeWater === 'NO';
+        if (activeHhFilter === 'UNSANITARY') return r.toiletCat === 'Unsanitary';
+        if (activeHhFilter === 'SHARED') return r.shared === 'Yes';
+        if (activeHhFilter === 'UNSAT_WASTE') return r.satWaste === 'NO';
+        if (activeHhFilter === 'INCOMPLETE') return r.completeSan === 'NO';
+      }
       return true;
     });
 
-    document.getElementById('hhMatchCount').textContent = filtered.length;
+    document.getElementById(isEncode ? 'encMatchCount' : 'hhMatchCount').textContent = filtered.length;
+    const container = document.getElementById(isEncode ? 'encHhList' : 'hhList');
 
-    document.getElementById('hhList').innerHTML = filtered.length === 0
+    container.innerHTML = filtered.length === 0
       ? '<div class="note" style="padding:14px; text-align:center;">No matching households found.</div>'
       : filtered.map(r => {
         const isComplete = r.completeSan === 'YES';
@@ -474,9 +593,9 @@
                 <span class="status-dot ${isComplete ? 'dot-ok' : 'dot-warn'}" title="${isComplete ? 'Complete Sanitation' : 'Incomplete Sanitation'}"></span>
                 <span>${r.head}</span>
               </div>
-              <div class="hh-sub-line">${r.purok} • ${r.ses} • ${r.water} • ${r.toiletType}${r.shared === 'Yes' ? ' (Shared)' : ''}</div>
+              <div class="hh-sub-line">${r.purok} &bull; ${r.ses} &bull; ${r.water} &bull; ${r.toiletType}${r.shared === 'Yes' ? ' (Shared)' : ''}</div>
             </div>
-            <button type="button" class="edit-btn" title="Edit Record" onclick="startEditRecord('${safeId}')">
+            <button type="button" class="edit-btn" title="Edit Record" onclick="startEditRecord('${safeId}', '${context}')">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 20h9"></path>
                 <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
@@ -487,14 +606,19 @@
       }).join('');
   }
 
-  function startEditRecord(recordId) {
-    const rec = currentBrgyRecords.find(r => String(r.id) === String(recordId));
+  function startEditRecord(recordId, context) {
+    const sourceList = context === 'encode' ? encViewRecords : brgyViewRecords;
+    const rec = sourceList.find(r => String(r.id) === String(recordId));
     if (!rec) return;
 
     editingRecordId = String(rec.id);
 
     // Populate text & select fields
-    document.getElementById('encBrgy').value = rec.barangay || document.getElementById('brgySelect').value;
+    if (sessionAuth.role === 'ADMIN') {
+      document.getElementById('encBrgy').value = rec.barangay || document.getElementById('brgySelect').value;
+    } else if (sessionAuth.barangay) {
+      document.getElementById('encBrgy').value = sessionAuth.barangay;
+    }
     document.getElementById('encPurok').value = rec.purok || '';
     document.getElementById('encDate').value = rec.date || new Date().toISOString().slice(0, 10);
     document.getElementById('encHead').value = rec.head || '';
@@ -551,16 +675,79 @@
 
   async function unlockEncoder() {
     const pin = document.getElementById('adminPinInput').value.trim();
-    if (!pin) return alert('Enter Master PIN');
-    if (navigator.onLine && !SCRIPT_URL.includes('PASTE_YOUR')) {
-      const res = await fetch(`${SCRIPT_URL}?action=verifyAdmin&pin=${encodeURIComponent(pin)}`);
-      const data = await res.json();
-      if (!data.ok) return alert('Incorrect Master PIN');
+    if (!pin) return alert('Enter PIN');
+    if (!navigator.onLine || SCRIPT_URL.includes('PASTE_YOUR')) {
+      return alert('Internet connection is required to verify your PIN.');
     }
-    adminPin = pin;
-    localStorage.setItem('siay_admin_pin', pin);
+    try {
+      const res = await fetch(`${SCRIPT_URL}?action=verifyPin&pin=${encodeURIComponent(pin)}`);
+      const data = await res.json();
+      if (!data.ok) return alert(data.error || 'Incorrect PIN');
+
+      sessionAuth = {
+        pin: pin,
+        role: data.role,
+        barangay: data.barangay,
+        staff: data.staff
+      };
+
+      applyEncoderSessionUI();
+      updateHeaderLockBtn();
+      resetIdleTimer();
+      await loadEncodeBarangayRecords();
+      if (queue.length > 0) syncQueue();
+    } catch (e) {
+      alert('Unable to verify PIN. Check your connection.');
+    }
+  }
+
+  function applyEncoderSessionUI() {
     document.getElementById('encoderLockCard').classList.add('hidden');
     document.getElementById('encoderFormCard').classList.remove('hidden');
+
+    const encBrgySel = document.getElementById('encBrgy');
+    const badgeEl = document.getElementById('encRoleBadge');
+
+    if (sessionAuth.role === 'BARANGAY') {
+      encBrgySel.value = sessionAuth.barangay;
+      encBrgySel.disabled = true;
+      badgeEl.textContent = `${sessionAuth.staff} (${sessionAuth.barangay} Only)`;
+    } else {
+      encBrgySel.disabled = false;
+      badgeEl.textContent = `${sessionAuth.staff} (All Barangays)`;
+    }
+    document.getElementById('encListBrgyName').textContent = encBrgySel.value;
+  }
+
+  async function onEncBrgyChange() {
+    if (editingRecordId) cancelEditMode();
+    await loadEncodeBarangayRecords();
+  }
+
+  async function loadEncodeBarangayRecords() {
+    const brgy = document.getElementById('encBrgy').value;
+    document.getElementById('encListBrgyName').textContent = brgy;
+    const container = document.getElementById('encHhList');
+
+    if (!sessionAuth.pin || !navigator.onLine || SCRIPT_URL.includes('PASTE_YOUR')) {
+      container.innerHTML = '<div class="note" style="padding:14px; text-align:center;">Connect online to load saved records.</div>';
+      return;
+    }
+
+    container.innerHTML = '<div class="note" style="padding:14px; text-align:center;">Loading ' + brgy + ' records...</div>';
+    try {
+      const res = await fetch(`${SCRIPT_URL}?action=barangay&barangay=${encodeURIComponent(brgy)}&pin=${encodeURIComponent(sessionAuth.pin)}`);
+      const data = await res.json();
+      if (!data.ok) {
+        container.innerHTML = `<div class="note" style="padding:14px; text-align:center;">${data.error || 'Unable to load records.'}</div>`;
+        return;
+      }
+      // Reverse so the latest saved record appears at the very top of the listbox
+      encViewRecords = (data.records || []).slice().reverse();
+      renderHouseholds('encode');
+    } catch (e) {
+      container.innerHTML = '<div class="note" style="padding:14px; text-align:center;">Error loading records.</div>';
+    }
   }
 
   function pickPill(btn, field, val) {
@@ -583,20 +770,23 @@
   }
 
   function saveHousehold() {
-    if (!adminPin) {
-      alert('Please unlock the Encoder tab with your Master PIN first before saving or updating records.');
+    if (!sessionAuth.pin) {
+      alert('Your session is locked. Please enter your PIN first.');
       switchTab('encode');
       return;
     }
+
     const head = document.getElementById('encHead').value.trim();
     const purok = document.getElementById('encPurok').value.trim();
+    const brgy = sessionAuth.role === 'BARANGAY' ? sessionAuth.barangay : document.getElementById('encBrgy').value;
+
     if (!head || !purok) return alert('Please enter Purok and Household Head name.');
 
     const recordId = editingRecordId || ('HH-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
     const record = {
       id: recordId,
       date: document.getElementById('encDate').value,
-      barangay: document.getElementById('encBrgy').value,
+      barangay: brgy,
       purok,
       head,
       ...formState
@@ -611,21 +801,36 @@
     }
     localStorage.setItem('siay_queue', JSON.stringify(queue));
 
-    // Also update local unlocked list immediately if viewing that barangay
-    const brgyIdx = currentBrgyRecords.findIndex(r => String(r.id) === String(recordId));
-    if (brgyIdx > -1) {
-      const safeWater = (record.water === 'Level I' || record.water === 'Level II' || record.water === 'Level III') ? 'YES' : 'NO';
-      const basicSan = (record.toiletCat === 'Sanitary' && record.shared === 'No') ? 'YES' : 'NO';
-      const satWaste = (record.waste && record.waste !== 'Unsatisfactory') ? 'YES' : 'NO';
-      currentBrgyRecords[brgyIdx] = {
-        ...currentBrgyRecords[brgyIdx],
-        ...record,
-        safeWater,
-        basicSan,
-        satWaste,
-        completeSan: (safeWater === 'YES' && basicSan === 'YES' && satWaste === 'YES') ? 'YES' : 'NO'
-      };
-      renderHouseholds();
+    // Compute flags locally for instant UI feedback in latest-first listboxes
+    const safeWater = (record.water === 'Level I' || record.water === 'Level II' || record.water === 'Level III') ? 'YES' : 'NO';
+    const basicSan = (record.toiletCat === 'Sanitary' && record.shared === 'No') ? 'YES' : 'NO';
+    const satWaste = (record.waste && record.waste !== 'Unsatisfactory') ? 'YES' : 'NO';
+    const enriched = {
+      ...record,
+      safeWater,
+      basicSan,
+      satWaste,
+      completeSan: (safeWater === 'YES' && basicSan === 'YES' && satWaste === 'YES') ? 'YES' : 'NO'
+    };
+
+    // Update Encode tab listbox (latest on top)
+    const encIdx = encViewRecords.findIndex(r => String(r.id) === String(recordId));
+    if (encIdx > -1) {
+      encViewRecords[encIdx] = { ...encViewRecords[encIdx], ...enriched };
+    } else {
+      encViewRecords.unshift(enriched);
+    }
+    renderHouseholds('encode');
+
+    // Update Barangay View listbox if currently viewing same barangay
+    if (document.getElementById('brgySelect').value === brgy && !document.getElementById('brgyUnlockedBox').classList.contains('hidden')) {
+      const brgyIdx = brgyViewRecords.findIndex(r => String(r.id) === String(recordId));
+      if (brgyIdx > -1) {
+        brgyViewRecords[brgyIdx] = { ...brgyViewRecords[brgyIdx], ...enriched };
+      } else {
+        brgyViewRecords.unshift(enriched);
+      }
+      renderHouseholds('brgy');
     }
 
     if (editingRecordId) {
@@ -654,10 +859,15 @@
   async function syncQueue() {
     updateSyncUI();
     if (!navigator.onLine || queue.length === 0 || SCRIPT_URL.includes('PASTE_YOUR')) return;
+    if (!sessionAuth.pin) {
+      alert('Please unlock the Encode Data tab with your PIN to sync pending records.');
+      switchTab('encode');
+      return;
+    }
     try {
       const res = await fetch(SCRIPT_URL, {
         method: 'POST',
-        body: JSON.stringify({ pin: adminPin, records: queue })
+        body: JSON.stringify({ pin: sessionAuth.pin, records: queue })
       });
       const data = await res.json();
       if (data.ok) {
@@ -665,6 +875,7 @@
         localStorage.setItem('siay_queue', '[]');
         updateSyncUI();
         fetchSummary();
+        loadEncodeBarangayRecords();
       } else if (data.error) {
         alert('Sync error: ' + data.error);
       }
