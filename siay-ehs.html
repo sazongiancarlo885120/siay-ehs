@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Siay EHS Household Profiling</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 76px; }
+  header { background: #0f172a; color: #fff; padding: 14px 16px; position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 1.02rem; margin: 0; }
+  .sync-pill { font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #1e293b; color: #38bdf8; border: 1px solid #334155; cursor: pointer; }
+  .sync-pill.offline { color: #fbbf24; border-color: #b45309; }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 14px; }
+  .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .section-title { font-size: 0.85rem; font-weight: 800; color: #0369a1; text-transform: uppercase; letter-spacing: 0.03em; margin: 0 0 10px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  @media (min-width: 560px) { .kpi-grid { grid-template-columns: repeat(3, 1fr); } }
+  .kpi { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 9px; padding: 10px; }
+  .kpi-lbl { font-size: 0.72rem; color: #64748b; font-weight: 600; }
+  .kpi-val { font-size: 1.25rem; font-weight: 800; color: #0f172a; margin-top: 2px; }
+  .kpi-sub { font-size: 0.72rem; color: #0284c7; font-weight: 600; }
+  label { display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin: 10px 0 5px; }
+  input, select { width: 100%; padding: 10px 12px; font-size: 0.95rem; border: 1.5px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a; }
+  input:focus, select:focus { outline: none; border-color: #0284c7; }
+  .pill-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { border: 1.5px solid #cbd5e1; background: #f8fafc; color: #334155; padding: 8px 11px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+  .pill.active { background: #0284c7; color: #fff; border-color: #0284c7; }
+  .pill.unsan.active { background: #dc2626; border-color: #dc2626; }
+  .btn { width: 100%; padding: 12px; border: none; border-radius: 9px; font-size: 0.95rem; font-weight: 700; cursor: pointer; background: #0284c7; color: #fff; margin-top: 12px; }
+  .btn-secondary { background: #e2e8f0; color: #0f172a; }
+  .brgy-item { display: flex; justify-content: space-between; align-items: center; padding: 11px; border: 1px solid #e2e8f0; border-radius: 9px; margin-bottom: 8px; cursor: pointer; background: #fff; }
+  .brgy-item:hover { border-color: #0284c7; }
+  .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; }
+  .hh-row { border-bottom: 1px solid #e2e8f0; padding: 10px 0; font-size: 0.84rem; }
+  .hh-row:last-child { border-bottom: none; }
+  .tag { display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin: 3px 3px 0 0; }
+  .tag-ok { background: #dcfce7; color: #166534; }
+  .tag-warn { background: #fee2e2; color: #991b1b; }
+  .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #cbd5e1; display: grid; grid-template-columns: repeat(3, 1fr); z-index: 30; }
+  .nav button { border: none; background: none; padding: 11px 4px; font-size: 0.78rem; font-weight: 700; color: #64748b; cursor: pointer; }
+  .nav button.active { color: #0284c7; border-top: 3px solid #0284c7; }
+  .hidden { display: none; }
+  .note { font-size: 0.75rem; color: #64748b; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Siay EHS Sanitation</h1>
+  <span class="sync-pill" id="syncBadge" onclick="syncQueue()">Checking...</span>
+</header>
+
+<div class="wrap">
+  <!-- VIEW 1: PUBLIC HOME SUMMARY -->
+  <div id="view-home">
+    <div class="card">
+      <div class="section-title">Municipality of Siay Overview</div>
+      <div class="kpi-grid" id="muniKpis"></div>
+      <div class="note" id="lastUpdatedNote">Syncing latest data...</div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Barangay Directory (Tap for Records)</div>
+      <input type="text" id="brgySearch" placeholder="Search barangay..." oninput="renderBrgyList()">
+      <div id="brgyList" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- VIEW 2: BARANGAY DEEP DIVE (PIN PROTECTED) -->
+  <div id="view-brgy" class="hidden">
+    <div class="card">
+      <div class="section-title">Barangay Sanitation Records</div>
+      <label>Select Barangay</label>
+      <select id="brgySelect" onchange="resetBrgyLock()"></select>
+
+      <div id="brgyPinBox">
+        <label>Enter Barangay Access PIN (Midwife / Nurse / Admin)</label>
+        <input type="password" id="brgyPinInput" inputmode="numeric" placeholder="4-digit PIN">
+        <button class="btn" onclick="unlockBarangay()">Unlock Barangay List</button>
+      </div>
+
+      <div id="brgyUnlockedBox" class="hidden">
+        <div class="kpi-grid" id="brgyKpis" style="margin-top:12px;"></div>
+        <label>Filter Households</label>
+        <div class="pill-group" id="hhFilters">
+          <button class="pill active" onclick="setHhFilter('ALL', this)">All</button>
+          <button class="pill" onclick="setHhFilter('DOUBTFUL_WATER', this)">Doubtful Water</button>
+          <button class="pill" onclick="setHhFilter('UNSANITARY', this)">Unsanitary / No Toilet</button>
+          <button class="pill" onclick="setHhFilter('SHARED', this)">Shared Toilet</button>
+          <button class="pill" onclick="setHhFilter('UNSAT_WASTE', this)">Unsatisfactory Waste</button>
+          <button class="pill" onclick="setHhFilter('INCOMPLETE', this)">Incomplete Sanitation</button>
+        </div>
+        <input type="text" id="hhSearch" placeholder="Search household head or purok..." style="margin-top:8px;" oninput="renderHouseholds()">
+        <div id="hhList" style="margin-top:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 3: ENCODER FORM (OFFLINE QUEUE + AUTO-SYNC) -->
+  <div id="view-encode" class="hidden">
+    <div id="encoderLockCard" class="card">
+      <div class="section-title">EHS Encoder Access</div>
+      <label>Master Encoder PIN</label>
+      <input type="password" id="adminPinInput" inputmode="numeric" placeholder="Enter Master PIN">
+      <button class="btn" onclick="unlockEncoder()">Unlock Encoding Form</button>
+      <div class="note">Once unlocked, your device stays ready to encode even offline.</div>
+    </div>
+
+    <div id="encoderFormCard" class="card hidden">
+      <div class="section-title">Location (Stays Locked for Fast Entry)</div>
+      <label>Barangay</label>
+      <select id="encBrgy"></select>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div>
+          <label>Purok / Sitio</label>
+          <input type="text" id="encPurok" placeholder="e.g. Purok 1">
+        </div>
+        <div>
+          <label>Date Inspected</label>
+          <input type="date" id="encDate">
+        </div>
+      </div>
+
+      <hr style="border:none; border-top:1px solid #e2e8f0; margin:14px 0;">
+      <div class="section-title">Part 1 — Water Supply</div>
+      <label>1. Name of Household Head (Family Name, First Name)</label>
+      <input type="text" id="encHead" placeholder="e.g. Dela Cruz, Juan">
+
+      <label>2. Socio-Economic Status</label>
+      <div class="pill-group" data-field="ses">
+        <button type="button" class="pill active" onclick="pickPill(this,'ses','NHTS')">NHTS</button>
+        <button type="button" class="pill" onclick="pickPill(this,'ses','NON-NHTS')">NON-NHTS</button>
+      </div>
+
+      <label>3. Type of Water Source</label>
+      <div class="pill-group" data-field="water">
+        <button type="button" class="pill active" onclick="pickPill(this,'water','Level I')">Level I</button>
+        <button type="button" class="pill" onclick="pickPill(this,'water','Level II')">Level II</button>
+        <button type="button" class="pill" onclick="pickPill(this,'water','Level III')">Level III</button>
+        <button type="button" class="pill unsan" onclick="pickPill(this,'water','Doubtful Source')">Doubtful Source</button>
+      </div>
+
+      <label>Water Source Located On Premises? (For Safely Managed)</label>
+      <div class="pill-group" data-field="onPremises">
+        <button type="button" class="pill active" onclick="pickPill(this,'onPremises','Yes')">Yes</button>
+        <button type="button" class="pill" onclick="pickPill(this,'onPremises','No')">No</button>
+      </div>
+
+      <hr style="border:none; border-top:1px solid #e2e8f0; margin:14px 0;">
+      <div class="section-title">Part 2 — Sanitation Facility</div>
+      <label>Sanitary Toilet Facility</label>
+      <div class="pill-group" data-field="toilet">
+        <button type="button" class="pill active" onclick="pickToilet(this,'Sanitary','Pour/Flush w/ Septic Tank')">Pour/Flush w/ Septic Tank</button>
+        <button type="button" class="pill" onclick="pickToilet(this,'Sanitary','VIP / Composting Toilet')">VIP / Composting</button>
+        <button type="button" class="pill" onclick="pickToilet(this,'Sanitary','Watersealed (Other Containment / For Improvement)')">Watersealed (Other Containment)</button>
+      </div>
+
+      <label>Or Unsanitary Toilet Facility</label>
+      <div class="pill-group" data-field="toilet">
+        <button type="button" class="pill unsan" onclick="pickToilet(this,'Unsanitary','Watersealed (Open Drain / No Containment)')">Watersealed (Open Drain)</button>
+        <button type="button" class="pill unsan" onclick="pickToilet(this,'Unsanitary','Overhung Latrine')">Overhung Latrine</button>
+        <button type="button" class="pill unsan" onclick="pickToilet(this,'Unsanitary','Open Pit Latrine')">Open Pit</button>
+        <button type="button" class="pill unsan" onclick="pickToilet(this,'Unsanitary','Without Toilet')">Without Toilet</button>
+      </div>
+
+      <div id="sanitaryFollowups">
+        <label>Shared with Other Household?</label>
+        <div class="pill-group" data-field="shared">
+          <button type="button" class="pill active" onclick="pickPill(this,'shared','No')">No (Not Shared)</button>
+          <button type="button" class="pill unsan" onclick="pickPill(this,'shared','Yes')">Yes (Shared)</button>
+        </div>
+
+        <label>Sewerage / Excreta Safely Disposed In-Site?</label>
+        <div class="pill-group" data-field="excretaSafe">
+          <button type="button" class="pill active" onclick="pickPill(this,'excretaSafe','Yes')">Yes</button>
+          <button type="button" class="pill unsan" onclick="pickPill(this,'excretaSafe','No')">No</button>
+        </div>
+      </div>
+
+      <hr style="border:none; border-top:1px solid #e2e8f0; margin:14px 0;">
+      <div class="section-title">Part 3 — Solid Waste Management</div>
+      <div class="pill-group" data-field="waste">
+        <button type="button" class="pill active" onclick="pickPill(this,'waste','Waste Segregation')">Waste Segregation</button>
+        <button type="button" class="pill" onclick="pickPill(this,'waste','Backyard Composting')">Backyard Composting</button>
+        <button type="button" class="pill" onclick="pickPill(this,'waste','Material Recovery Facility (MRF)')">MRF</button>
+        <button type="button" class="pill" onclick="pickPill(this,'waste','Segregation + Municipal Collection')">Segregation + Municipal Collection</button>
+        <button type="button" class="pill unsan" onclick="pickPill(this,'waste','Unsatisfactory')">Unsatisfactory</button>
+      </div>
+
+      <button class="btn" onclick="saveHousehold()">Save Household Record</button>
+      <button class="btn btn-secondary" onclick="syncQueue()">Sync Pending Now (<span id="pendingCount">0</span>)</button>
+    </div>
+  </div>
+</div>
+
+<div class="nav">
+  <button id="nav-home" class="active" onclick="switchTab('home')">Home Summary</button>
+  <button id="nav-brgy" onclick="switchTab('brgy')">Barangay View</button>
+  <button id="nav-encode" onclick="switchTab('encode')">Encode Data</button>
+</div>
+
+<script>
+  // PASTE YOUR DEPLOYED GOOGLE APPS SCRIPT WEB APP URL BELOW:
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxRh7BUFH7Vtt9-WnAlF6cFYhRlGbId1uM1Tmb_iFe6ZQMwgkO9gfWYuwj74bIPNQY3/exec";
+
+  const DEFAULT_BARANGAYS = [
+    "Bagong Silang","Balagon","Balingasan","Balucanan","Bataan","Batu","Buyogan",
+    "Camanga","Coloran","Dacanay","Kimos","Labasan","Lagting","Laih","Logpond",
+    "Magsaysay","Mahayahay","Maligaya","Maniha","Minsulao","Mirangan","Monching",
+    "Paruk","Poblacion","Princesa Sumama","Salinding","San Isidro","Sibuguey","Siloh","Villagracia"
+  ];
+
+  let summaryData = JSON.parse(localStorage.getItem('siay_summary') || 'null');
+  let queue = JSON.parse(localStorage.getItem('siay_queue') || '[]');
+  let adminPin = localStorage.getItem('siay_admin_pin') || '';
+  let currentBrgyRecords = [];
+  let activeHhFilter = 'ALL';
+
+  const formState = {
+    ses: 'NHTS',
+    water: 'Level I',
+    onPremises: 'Yes',
+    toiletCat: 'Sanitary',
+    toiletType: 'Pour/Flush w/ Septic Tank',
+    shared: 'No',
+    excretaSafe: 'Yes',
+    waste: 'Waste Segregation'
+  };
+
+  function init() {
+    document.getElementById('encDate').value = new Date().toISOString().slice(0, 10);
+    populateBarangayDropdowns(summaryData ? summaryData.barangays : DEFAULT_BARANGAYS);
+    if (summaryData) renderSummary();
+    if (adminPin) {
+      document.getElementById('encoderLockCard').classList.add('hidden');
+      document.getElementById('encoderFormCard').classList.remove('hidden');
+    }
+    updateSyncUI();
+    fetchSummary();
+    syncQueue();
+  }
+
+  function populateBarangayDropdowns(list) {
+    ['brgySelect', 'encBrgy'].forEach(id => {
+      const sel = document.getElementById(id);
+      const prev = sel.value;
+      sel.innerHTML = list.map(b => `<option value="${b}">${b}</option>`).join('');
+      if (prev && list.includes(prev)) sel.value = prev;
+    });
+  }
+
+  function switchTab(tab) {
+    ['home', 'brgy', 'encode'].forEach(t => {
+      document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+      document.getElementById('nav-' + t).classList.toggle('active', t === tab);
+    });
+  }
+
+  function pct(part, total) {
+    return total > 0 ? ((part / total) * 100).toFixed(1) + '%' : '0%';
+  }
+
+  function kpiCardsHtml(d) {
+    return `
+      <div class="kpi"><div class="kpi-lbl">Total Profiled</div><div class="kpi-val">${d.total}</div><div class="kpi-sub">NHTS: ${d.nhts}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Basic Safe Water</div><div class="kpi-val">${pct(d.safeWater, d.total)}</div><div class="kpi-sub">${d.safeWater} / ${d.total} HH</div></div>
+      <div class="kpi"><div class="kpi-lbl">Safely Managed Water</div><div class="kpi-val">${pct(d.safelyWater, d.total)}</div><div class="kpi-sub">${d.safelyWater} / ${d.total} HH</div></div>
+      <div class="kpi"><div class="kpi-lbl">Basic Sanitation (Unshared)</div><div class="kpi-val">${pct(d.basicSan, d.total)}</div><div class="kpi-sub">Sanitary: ${d.sanitaryToilet}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Satisfactory Waste</div><div class="kpi-val">${pct(d.satWaste, d.total)}</div><div class="kpi-sub">${d.satWaste} / ${d.total} HH</div></div>
+      <div class="kpi"><div class="kpi-lbl">Complete Sanitation</div><div class="kpi-val">${pct(d.completeSan, d.total)}</div><div class="kpi-sub">${d.completeSan} / ${d.total} HH</div></div>
+    `;
+  }
+
+  async function fetchSummary() {
+    if (!navigator.onLine || SCRIPT_URL.includes('PASTE_YOUR')) return;
+    try {
+      const res = await fetch(SCRIPT_URL + '?action=summary');
+      const data = await res.json();
+      if (data.ok) {
+        summaryData = data;
+        localStorage.setItem('siay_summary', JSON.stringify(data));
+        populateBarangayDropdowns(data.barangays);
+        renderSummary();
+      }
+    } catch (e) {}
+  }
+
+  function renderSummary() {
+    if (!summaryData) return;
+    document.getElementById('muniKpis').innerHTML = kpiCardsHtml(summaryData.muni);
+    document.getElementById('lastUpdatedNote').textContent = 'Last synced: ' + new Date(summaryData.updatedAt).toLocaleString();
+    renderBrgyList();
+  }
+
+  function renderBrgyList() {
+    if (!summaryData) return;
+    const q = document.getElementById('brgySearch').value.toLowerCase();
+    const list = summaryData.barangays.filter(b => b.toLowerCase().includes(q));
+    document.getElementById('brgyList').innerHTML = list.map(b => {
+      const s = summaryData.stats[b] || { total: 0, completeSan: 0 };
+      return `
+        <div class="brgy-item" onclick="openBarangay('${b}')">
+          <div>
+            <strong>${b}</strong>
+            <div class="note" style="margin:2px 0 0;">Complete Sanitation: ${pct(s.completeSan, s.total)}</div>
+          </div>
+          <span class="badge">${s.total} HH</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function openBarangay(b) {
+    document.getElementById('brgySelect').value = b;
+    resetBrgyLock();
+    switchTab('brgy');
+  }
+
+  function resetBrgyLock() {
+    document.getElementById('brgyPinBox').classList.remove('hidden');
+    document.getElementById('brgyUnlockedBox').classList.add('hidden');
+    document.getElementById('brgyPinInput').value = '';
+  }
+
+  async function unlockBarangay() {
+    const brgy = document.getElementById('brgySelect').value;
+    const pin = document.getElementById('brgyPinInput').value.trim();
+    if (!pin) return alert('Enter PIN');
+    try {
+      const res = await fetch(`${SCRIPT_URL}?action=barangay&barangay=${encodeURIComponent(brgy)}&pin=${encodeURIComponent(pin)}`);
+      const data = await res.json();
+      if (!data.ok) return alert(data.error || 'Invalid PIN');
+      currentBrgyRecords = data.records;
+      document.getElementById('brgyPinBox').classList.add('hidden');
+      document.getElementById('brgyUnlockedBox').classList.remove('hidden');
+
+      const s = (summaryData && summaryData.stats[brgy]) || { total: currentBrgyRecords.length, nhts: 0, safeWater: 0, safelyWater: 0, sanitaryToilet: 0, basicSan: 0, satWaste: 0, completeSan: 0 };
+      document.getElementById('brgyKpis').innerHTML = kpiCardsHtml(s);
+      renderHouseholds();
+    } catch (e) {
+      alert('Requires internet connection to unlock barangay household records.');
+    }
+  }
+
+  function setHhFilter(filter, btn) {
+    activeHhFilter = filter;
+    document.querySelectorAll('#hhFilters .pill').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    renderHouseholds();
+  }
+
+  function renderHouseholds() {
+    const q = document.getElementById('hhSearch').value.toLowerCase();
+    const filtered = currentBrgyRecords.filter(r => {
+      const matchText = (r.head + ' ' + r.purok).toLowerCase().includes(q);
+      if (!matchText) return false;
+      if (activeHhFilter === 'DOUBTFUL_WATER') return r.safeWater === 'NO';
+      if (activeHhFilter === 'UNSANITARY') return r.toiletCat === 'Unsanitary';
+      if (activeHhFilter === 'SHARED') return r.shared === 'Yes';
+      if (activeHhFilter === 'UNSAT_WASTE') return r.satWaste === 'NO';
+      if (activeHhFilter === 'INCOMPLETE') return r.completeSan === 'NO';
+      return true;
+    });
+
+    document.getElementById('hhList').innerHTML = filtered.length === 0
+      ? '<div class="note">No matching households found.</div>'
+      : filtered.map(r => `
+        <div class="hh-row">
+          <div><strong>${r.head}</strong> <span class="note">(${r.purok} • ${r.ses})</span></div>
+          <div>
+            <span class="tag ${r.safeWater === 'YES' ? 'tag-ok' : 'tag-warn'}">Water: ${r.water}</span>
+            <span class="tag ${r.basicSan === 'YES' ? 'tag-ok' : 'tag-warn'}">${r.toiletType}${r.shared === 'Yes' ? ' (Shared)' : ''}</span>
+            <span class="tag ${r.satWaste === 'YES' ? 'tag-ok' : 'tag-warn'}">Waste: ${r.waste}</span>
+            <span class="tag ${r.completeSan === 'YES' ? 'tag-ok' : 'tag-warn'}">${r.completeSan === 'YES' ? 'Complete Sanitation' : 'Incomplete'}</span>
+          </div>
+        </div>
+      `).join('');
+  }
+
+  async function unlockEncoder() {
+    const pin = document.getElementById('adminPinInput').value.trim();
+    if (!pin) return alert('Enter Master PIN');
+    if (navigator.onLine && !SCRIPT_URL.includes('PASTE_YOUR')) {
+      const res = await fetch(`${SCRIPT_URL}?action=verifyAdmin&pin=${encodeURIComponent(pin)}`);
+      const data = await res.json();
+      if (!data.ok) return alert('Incorrect Master PIN');
+    }
+    adminPin = pin;
+    localStorage.setItem('siay_admin_pin', pin);
+    document.getElementById('encoderLockCard').classList.add('hidden');
+    document.getElementById('encoderFormCard').classList.remove('hidden');
+  }
+
+  function pickPill(btn, field, val) {
+    formState[field] = val;
+    btn.parentElement.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function pickToilet(btn, cat, type) {
+    formState.toiletCat = cat;
+    formState.toiletType = type;
+    document.querySelectorAll('[data-field="toilet"] .pill').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    const isSan = cat === 'Sanitary';
+    document.getElementById('sanitaryFollowups').classList.toggle('hidden', !isSan);
+    if (!isSan) {
+      formState.shared = 'No';
+      formState.excretaSafe = 'No';
+    }
+  }
+
+  function saveHousehold() {
+    const head = document.getElementById('encHead').value.trim();
+    const purok = document.getElementById('encPurok').value.trim();
+    if (!head || !purok) return alert('Please enter Purok and Household Head name.');
+
+    const record = {
+      id: 'HH-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      date: document.getElementById('encDate').value,
+      barangay: document.getElementById('encBrgy').value,
+      purok,
+      head,
+      ...formState
+    };
+
+    queue.push(record);
+    localStorage.setItem('siay_queue', JSON.stringify(queue));
+    document.getElementById('encHead').value = '';
+    updateSyncUI();
+    syncQueue();
+  }
+
+  function updateSyncUI() {
+    const badge = document.getElementById('syncBadge');
+    const pendingEl = document.getElementById('pendingCount');
+    if (pendingEl) pendingEl.textContent = queue.length;
+    if (!navigator.onLine) {
+      badge.className = 'sync-pill offline';
+      badge.textContent = `Offline (${queue.length} pending)`;
+    } else {
+      badge.className = 'sync-pill';
+      badge.textContent = queue.length > 0 ? `Syncing (${queue.length})...` : 'Online • Synced';
+    }
+  }
+
+  async function syncQueue() {
+    updateSyncUI();
+    if (!navigator.onLine || queue.length === 0 || SCRIPT_URL.includes('PASTE_YOUR')) return;
+    try {
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify({ pin: adminPin, records: queue })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        queue = [];
+        localStorage.setItem('siay_queue', '[]');
+        updateSyncUI();
+        fetchSummary();
+      }
+    } catch (e) {
+      updateSyncUI();
+    }
+  }
+
+  window.addEventListener('online', syncQueue);
+  window.addEventListener('offline', updateSyncUI);
+  init();
+</script>
+</body>
+</html>
